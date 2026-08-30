@@ -1,0 +1,246 @@
+<!DOCTYPE html><html><head><meta charset=utf-8><title>DoorBoard README</title><style>body{font-family:Georgia,serif;max-width:800px;margin:24px auto;line-height:1.45;color:#1a1a1a}h1,h2{color:#174ea6;font-family:Helvetica,Arial,sans-serif}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:4px 6px}th{background:#e8f0fe}pre{background:#f1f3f4;padding:8px;white-space:pre-wrap}blockquote{border-left:3px solid #174ea6;padding-left:10px;background:#f8f9fa}</style></head><body><h1>DoorBoard — Round 2 Prototype</h1>
+<p><strong>Team:</strong> Sap_accenture<br />
+<strong>Members:</strong> Aaditya Rathi · Shivesh Shukla · Priyanshi Agarwal<br />
+<strong>Institute:</strong> Indian Institute of Technology Kanpur<br />
+<strong>Track:</strong> PatientTriage.ai · Accenture Innovation Challenge 2026</p>
+<blockquote>
+<p>Demonstration only. Synthetic patients. Not a medical record. <strong>EHR write is disabled.</strong></p>
+</blockquote>
+<hr />
+<h2>1. One-line idea</h2>
+<p>ESI answers <em>how sick is this one person</em>.<br />
+<strong>DoorBoard answers <em>of everyone waiting, who goes next, and into which open space</em>.</strong></p>
+<p>The AI recommends. The charge nurse confirms, holds, or changes. Nothing becomes clinical truth until a human acts — and this prototype never writes to an EHR.</p>
+<hr />
+<h2>2. Implementation approach</h2>
+<p>We treat the <strong>waiting room</strong>, not the single patient, as the unit of decision.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>What we built</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Score</td>
+<td>Age-appropriate acuity (NEWS2 for adults; PEWS/APLS strata for children) plus an <em>information</em> score (how complete the facts are)</td>
+<td>Adult thresholds on children are a known harm; thin data must raise caution, not invent certainty</td>
+</tr>
+<tr>
+<td>2. Second opinion</td>
+<td>Calibrated model predicts P(critical within 4 hours)</td>
+<td>Catches cases rules can miss</td>
+</tr>
+<tr>
+<td>3. Safety blend</td>
+<td>Model may only <em>lift</em> acuity (never lower); gated at p ≥ 0.45</td>
+<td>Wrong model in the unsafe direction cannot downgrade a patient</td>
+</tr>
+<tr>
+<td>4. Rank</td>
+<td>Whole-room order against open resus / bay / chair / isolation</td>
+<td>ESI ties are the real door problem; capacity is part of the decision</td>
+</tr>
+<tr>
+<td>5. Control</td>
+<td>Send / Hold / Change, reason-coded audit, safety confirmation on dangerous moves</td>
+<td>Humans stay in the lead</td>
+</tr>
+<tr>
+<td>6. Measure</td>
+<td>Under-triage, over-triage, wait times, latency — all from code</td>
+<td>Claims without a measurement path are not claims</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Design rule we will not break:</strong> under-triage costs more than over-triage. Where facts are thin, the engine escalates; it does not fill gaps with optimism.</p>
+<hr />
+<h2>3. Solution architecture</h2>
+<pre><code>app.py                          Streamlit UI — Floor (nurse) + Demo (evidence)
+doorboard/engine/
+  models.py                     Patient, room, profile, audit types
+  bands.py                      NEWS2 / PEWS / APLS age strata (+ listed deviations)
+  text.py                       Negation-aware complaint / appearance parse
+  scoring.py                    Acuity + information + escalate rule
+  deterioration.py              Trend on serial vitals; wait ceilings
+  ml.py                         Calibrated GBM; lift-only blend; synthetic cohort
+  ranking.py                    Whole-room order + space suggestion + why-line
+  feedback.py                   Overrides → reviewable weight proposals (human-approved)
+  evaluation.py                 Confusion matrix, rates, sweep, replay, latency
+  pipeline.py                   Load, surge, profiles, integration mocks, proofs
+  data/patients.json            30 synthetic patients
+tests/test_engine.py            19 tests (no pytest required)
+</code></pre>
+<p><strong>Runtime shape</strong></p>
+<ul>
+<li><strong>Floor</strong> — charge-nurse path: Open spaces → Next up → list → Your desk  </li>
+<li><strong>Demo</strong> — Evidence / Model / Scales / Feedback / Privacy panels for judges  </li>
+</ul>
+<p><strong>Integration posture (this build):</strong> read-only mocks only. No live FHIR/HL7 write. Degrades to manual intake if feeds are absent.</p>
+<hr />
+<h2>4. Dependencies</h2>
+<p>From <code>requirements.txt</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Package</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>streamlit</code> ≥ 1.32</td>
+<td>UI</td>
+</tr>
+<tr>
+<td><code>pandas</code> ≥ 2.0</td>
+<td>Tables / evidence views</td>
+</tr>
+<tr>
+<td><code>scikit-learn</code> ≥ 1.4</td>
+<td>Calibrated risk model</td>
+</tr>
+<tr>
+<td><code>numpy</code> ≥ 1.26</td>
+<td>Numerics</td>
+</tr>
+</tbody>
+</table>
+<p>Python <strong>3.11+</strong> recommended. No API keys. Offline after install.</p>
+<hr />
+<h2>5. Execution instructions</h2>
+<pre><code class="language-bash">cd round2          # if this folder is nested; or repo root if round2 is the repo
+python3 -m pip install -r requirements.txt
+python3 -m streamlit run app.py
+</code></pre>
+<ul>
+<li>App: <strong>http://localhost:8501</strong>  </li>
+<li>First launch trains and caches the risk model (a few seconds).  </li>
+<li>Tests: <code>python3 tests/test_engine.py</code> → expect <strong>19/19</strong>.</li>
+</ul>
+<p><strong>Hosted demo (for judges without Terminal):</strong> see <a href="HOSTING.md">HOSTING.md</a>. Paste the <code>*.streamlit.app</code> URL here once live:</p>
+<blockquote>
+<p><strong>Hosted URL:</strong> <em>pending</em></p>
+</blockquote>
+<hr />
+<h2>6. What we can prove (from code)</h2>
+<p>Every figure is computed by <code>doorboard/engine/evaluation.py</code> on a 30-patient reference set. Re-derive in Demo → Evidence or via the test suite.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Normal shift</th>
+<th>3× surge</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Under-triage</td>
+<td><strong>0.0%</strong></td>
+<td><strong>0.0%</strong></td>
+</tr>
+<tr>
+<td>Over-triage</td>
+<td>13.3%</td>
+<td>23.3%</td>
+</tr>
+<tr>
+<td>Exact tier match</td>
+<td>86.7%</td>
+<td>76.7%</td>
+</tr>
+<tr>
+<td>Critical sensitivity</td>
+<td><strong>100%</strong></td>
+<td><strong>100%</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Time to first assessment</strong> (same 30 patients; 3 min/patient intake stream):</p>
+<table>
+<thead>
+<tr>
+<th>Ordering</th>
+<th>Mean wait, unstable</th>
+<th>Worst unstable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DoorBoard</td>
+<td><strong>23.2 min</strong></td>
+<td>48.0 min</td>
+</tr>
+<tr>
+<td>ESI-only</td>
+<td>29.4 min</td>
+<td>69.0 min</td>
+</tr>
+<tr>
+<td>First-come-first-served</td>
+<td>59.4 min</td>
+<td>87.0 min</td>
+</tr>
+</tbody>
+</table>
+<p>Latency (local CPU, no network, excludes UI): <strong>0.67 ms</strong>/patient · <strong>52 ms</strong> re-rank 30 · <strong>139 ms</strong> re-rank 90.</p>
+<p><strong>Honest limits:</strong> reference labels are team consensus on synthetic patients — not clinical ground truth. The ML cohort is synthetic. These numbers prove the <em>measurement apparatus</em> and the <em>safety tuning</em>, not bedside performance.</p>
+<hr />
+<h2>7. Three-minute judge path</h2>
+<ol>
+<li><strong>Floor</strong> — Open spaces → Next up → <strong>Send</strong> / Hold / Change  </li>
+<li><strong>Needs your eye</strong> — worse / wait / missing / may leave  </li>
+<li>Try to move a held patient <em>down</em> → safety confirmation blocks  </li>
+<li><strong>Busy night</strong> (3×) → Change → Handoff (still no EHR write)  </li>
+<li><strong>Demo → Evidence</strong> — under-/over-triage, sweep, latency  </li>
+<li><strong>Demo → Model / Scales / Privacy</strong> — lift-only blend, pediatric band fix, DPDP  </li>
+</ol>
+<p>Film shot list: <a href="video/FILM.md">video/FILM.md</a></p>
+<hr />
+<h2>8. Package map</h2>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="PROPOSAL.md">PROPOSAL.md</a></td>
+<td>Detailed business proposal</td>
+</tr>
+<tr>
+<td><a href="GOVERNANCE.md">GOVERNANCE.md</a></td>
+<td>DPDP s.7 / s.6 / s.9 + DPIA notes</td>
+</tr>
+<tr>
+<td><a href="PITCH.md">PITCH.md</a></td>
+<td>Speaking script + Q&amp;A</td>
+</tr>
+<tr>
+<td><a href="DoorBoard_Round2.pptx">DoorBoard_Round2.pptx</a></td>
+<td>Pitch deck (same Round 1 template lineage)</td>
+</tr>
+<tr>
+<td><a href="SHARE.md">SHARE.md</a></td>
+<td>What to turn in</td>
+</tr>
+<tr>
+<td><code>submission/</code></td>
+<td>Portal upload PDFs (README + proposal)</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>9. Out of scope (stated)</h2>
+<ul>
+<li>Live hospital EHR write  </li>
+<li>Clinical validation on real patients  </li>
+<li>Diagnosis, discharge, or treatment advice  </li>
+<li>Replacing a clinician’s judgement  </li>
+</ul>
+<hr />
+<p><strong>Sap_accenture · IIT Kanpur · PatientTriage.ai · Round 2</strong></p></body></html>

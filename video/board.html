@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PatientTriage.ai — Live board (video)</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #121a2b;
+      --line: #243044;
+      --text: #e8eef8;
+      --muted: #8b9bb4;
+      --draft: #c9a227;
+      --seal: #3dba7a;
+      --esi3: #e6b800;
+      --esi2: #e07a2f;
+      --esi4: #3d8bfd;
+      --red: #e24b4b;
+      --ok: #3dba7a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--line);
+      background: #0e1626;
+    }
+    header h1 { font-size: 18px; margin: 0; font-weight: 650; }
+    header h1 span { color: var(--muted); font-weight: 500; }
+    .state {
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+    .state.draft { background: #3a2f0c; color: var(--draft); }
+    .state.sealed { background: #0d3a24; color: var(--seal); }
+    .clock { color: var(--muted); font-variant-numeric: tabular-nums; }
+    main { display: grid; grid-template-columns: 1fr 280px; gap: 0; height: calc(100vh - 118px); }
+    .board { padding: 12px 16px; overflow: hidden; }
+    .cols {
+      display: grid;
+      grid-template-columns: 72px 1fr 90px 110px 1.2fr;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      padding: 0 10px 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 72px 1fr 90px 110px 1.2fr;
+      gap: 8px;
+      align-items: center;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 8px;
+      transition: transform 0.9s ease, background 0.3s, border-color 0.3s;
+    }
+    .row.moved { border-color: var(--ok); background: #10261c; }
+    .row.blocked { opacity: 0.55; }
+    .pos { font-size: 22px; font-weight: 700; color: var(--muted); }
+    .row.moved .pos { color: var(--ok); }
+    .name { font-weight: 650; }
+    .meta { font-size: 12px; color: var(--muted); }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+    .esi-2 { background: #3d2412; color: var(--esi2); }
+    .esi-3 { background: #3a3208; color: var(--esi3); }
+    .esi-4 { background: #12243a; color: var(--esi4); }
+    .route { font-size: 13px; font-weight: 650; }
+    .why { font-size: 12px; color: #c5d4ea; }
+    aside {
+      border-left: 1px solid var(--line);
+      padding: 14px;
+      background: #0e1626;
+    }
+    aside h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 10px; }
+    .room { font-size: 13px; line-height: 1.7; margin-bottom: 16px; }
+    .room b { color: var(--red); }
+    .room .open { color: var(--ok); }
+    .log {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+      min-height: 72px;
+    }
+    footer {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 10px 16px;
+      border-top: 1px solid var(--line);
+      background: #0e1626;
+    }
+    button {
+      background: #1c2a44;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover { background: #243656; }
+    button.primary { background: #1e4d38; border-color: #2e7a58; }
+    .hint { margin-left: auto; font-size: 12px; color: var(--muted); align-self: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>PatientTriage.ai <span>Live arrival board</span></h1>
+    <div class="clock">19:40 · surge</div>
+    <div id="state" class="state draft">AI DRAFT</div>
+  </header>
+  <main>
+    <section class="board">
+      <div class="cols">
+        <div>#</div><div>Patient · first minutes</div><div>Score</div><div>Space</div><div>Why A before B</div>
+      </div>
+      <div id="list"></div>
+    </section>
+    <aside>
+      <h2>The room</h2>
+      <div class="room" id="room">
+        Resus: <b>occupied</b><br />
+        Bay 6: <b>held · boarder</b><br />
+        CT: backed up ~1h<br />
+        Open: chairs only
+      </div>
+      <h2>Audit (not the chart)</h2>
+      <div class="log" id="log">Waiting for events…</div>
+    </aside>
+  </main>
+  <footer>
+    <button type="button" onclick="scene(1)">1 · Same score, one space</button>
+    <button type="button" onclick="scene(2)">2 · Quiet patient + bay frees</button>
+    <button type="button" onclick="scene(3)">3 · Cannot say can-wait</button>
+    <button type="button" onclick="scene(4)">4 · Override + seal</button>
+    <button type="button" class="primary" onclick="scene(5)">5 · Replay number</button>
+    <button type="button" onclick="scene(0)">Reset</button>
+    <span class="hint">Full screen → click 1–5 in order while recording</span>
+  </footer>
+  <script>
+    const start = [
+      { id: "a", pos: 1, name: "R. Mehta", mins: "Chest pain · sweaty · SpO2 94", esi: 2, route: "Resus wait", why: "Looks unstable on arrival" },
+      { id: "b", pos: 2, name: "S. Khan", mins: "Fall · walking · vitals done", esi: 3, route: "Chair", why: "Same score as others — arrived first" },
+      { id: "c", pos: 3, name: "A. Iyer", mins: "Abdomen · talking · BP taken", esi: 3, route: "Chair", why: "ESI 3 tie" },
+      { id: "d", pos: 4, name: "Chair 12 · M. Joseph", mins: "“Tired” · quiet · HR 88", esi: 3, route: "Chair", why: "ESI 3 tie — looks well" },
+      { id: "e", pos: 5, name: "P. Nair", mins: "Cut finger · walking · all vitals", esi: 4, route: "Chair", why: "Lower score" },
+      { id: "f", pos: 6, name: "L. Bose", mins: "Fever · looks OK · temp 38.1", esi: 3, route: "Chair", why: "ESI 3 tie" },
+      { id: "g", pos: 7, name: "K. Shah", mins: "Headache · talking · SpO2 blank", esi: 3, route: "Chair", why: "ESI 3 tie" }
+    ];
+
+    let rows = [];
+    let sealed = false;
+
+    function esiClass(n) { return "esi-" + n; }
+
+    function render(movedId) {
+      const list = document.getElementById("list");
+      list.innerHTML = rows.map((r) => `
+        <div class="row ${movedId === r.id ? "moved" : ""} ${r.blocked ? "blocked" : ""}" data-id="${r.id}">
+          <div class="pos">${r.pos}</div>
+          <div>
+            <div class="name">${r.name}</div>
+            <div class="meta">${r.mins}</div>
+          </div>
+          <div><span class="badge ${esiClass(r.esi)}">ESI ${r.esi}</span></div>
+          <div class="route">${r.route}</div>
+          <div class="why">${r.why}</div>
+        </div>
+      `).join("");
+    }
+
+    function log(t) {
+      document.getElementById("log").textContent = t;
+    }
+
+    function setState(sealedNow) {
+      sealed = sealedNow;
+      const el = document.getElementById("state");
+      el.textContent = sealedNow ? "NURSE SEALED" : "AI DRAFT";
+      el.className = "state " + (sealedNow ? "sealed" : "draft");
+    }
+
+    function scene(n) {
+      if (n === 0) {
+        rows = start.map((r) => ({ ...r }));
+        setState(false);
+        document.getElementById("room").innerHTML =
+          'Resus: <b>occupied</b><br />Bay 6: <b>held · boarder</b><br />CT: backed up ~1h<br />Open: chairs only';
+        log("Beat 1: same score, one space. ESI does not say who goes in.");
+        render();
+        return;
+      }
+      if (n === 1) {
+        scene(0);
+        return;
+      }
+      if (n === 2) {
+        setState(false);
+        document.getElementById("room").innerHTML =
+          'Resus: <b>occupied</b><br />Bay 6: <span class="open">OPEN</span><br />CT: backed up ~1h<br />Chair 12: HR 110 · quieter 8 min';
+        rows = [
+          { id: "a", pos: 1, name: "R. Mehta", mins: "Chest pain · sweaty · SpO2 94", esi: 2, route: "Resus wait", why: "Still the most unstable on look" },
+          { id: "d", pos: 2, name: "Chair 12 · M. Joseph", mins: "“Tired” · quiet · HR 88→110", esi: 3, route: "Bay 6", why: "HR up 22, quiet 8 min, bay just opened — before other ESI 3" },
+          { id: "b", pos: 3, name: "S. Khan", mins: "Fall · walking · vitals done", esi: 3, route: "Chair", why: "Same score; path for Joseph is now free" },
+          { id: "c", pos: 4, name: "A. Iyer", mins: "Abdomen · talking · BP taken", esi: 3, route: "Chair", why: "ESI 3 — after the drifter" },
+          { id: "f", pos: 5, name: "L. Bose", mins: "Fever · looks OK · temp 38.1", esi: 3, route: "Chair", why: "Stable relative to chair 12" },
+          { id: "g", pos: 6, name: "K. Shah", mins: "Headache · talking · SpO2 blank", esi: 3, route: "Chair", why: "Cannot call this can-wait — SpO2 blank" },
+          { id: "e", pos: 7, name: "P. Nair", mins: "Cut finger · walking · all vitals", esi: 4, route: "Chair", why: "Asked to wait — lower danger" }
+        ];
+        log("Beat 2: whole room re-ordered. Chair 12 → #2 into Bay 6. Why-line is the invention.");
+        render("d");
+        return;
+      }
+      if (n === 3) {
+        const g = rows.find((r) => r.id === "g");
+        if (g) {
+          g.why = "REFUSED “can wait” — SpO2 never taken. First minutes only.";
+          g.blocked = true;
+        }
+        log("Beat 3: assistant DECIDES it will not recommend can-wait. Nurse may still override with a reason.");
+        render("g");
+        return;
+      }
+      if (n === 4) {
+        const g = rows.find((r) => r.id === "g");
+        if (g) {
+          g.blocked = false;
+          g.why = "Override: nurse saw walking + talking · reason on board";
+        }
+        setState(true);
+        log("19:41  Charge nurse SEALED this order. Model is not in the chart. Override visible.");
+        render("g");
+        return;
+      }
+      if (n === 5) {
+        log("Replay yesterday: unstable patient reached a bay 9 minutes sooner. Mild waits rose on purpose. Time-to-unstable · missed urgent · walk-outs.");
+        document.getElementById("state").textContent = "REPLAY";
+        document.getElementById("state").className = "state sealed";
+      }
+    }
+
+    scene(0);
+  </script>
+</body>
+</html>
