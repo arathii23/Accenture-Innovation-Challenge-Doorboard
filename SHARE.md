@@ -9,7 +9,7 @@ This `round2/` folder is the **canonical final** package.
 
 | Field | Upload / paste | Path |
 |---|---|---|
-| Public GitHub link | Repo URL (must be public) | create from this folder |
+| Public GitHub link | Repo URL (must be public) | https://github.com/arathii23/DoorBoard-Round2 |
 | Prototype video | `.mp4` / `.mov` | film with [video/FILM.md](video/FILM.md) |
 | README document (PDF ≤20 MB) | README PDF | [submission/DoorBoard_README.pdf](submission/DoorBoard_README.pdf) |
 | Detailed Business Proposal (PDF) | Proposal PDF | [submission/DoorBoard_Business_Proposal.pdf](submission/DoorBoard_Business_Proposal.pdf) |

@@ -4,7 +4,7 @@
 
 | Portal field | File / value | Status |
 |---|---|---|
-| Public GitHub link | Repo URL after push of this `round2/` folder | Needs auth + push |
+| Public GitHub link | https://github.com/arathii23/DoorBoard-Round2 | Ready |
 | Prototype video | `.mp4` / `.mov` — film with `../video/FILM.md` | You film |
 | README document (PDF ≤20 MB) | `DoorBoard_README.pdf` | Ready |
 | Detailed Business Proposal (PDF) | `DoorBoard_Business_Proposal.pdf` | Ready |
