@@ -90,7 +90,7 @@ python3 -m streamlit run app.py
 - First launch trains and caches the risk model (a few seconds).  
 - Tests: `python3 tests/test_engine.py` → expect **19/19**.
 
-**Public repository:** https://github.com/arathii23/DoorBoard-Round2  
+**Public repository:** https://github.com/arathii23/Accenture-Innovation-Challenge-Doorboard  
 
 **Hosted demo (for judges without Terminal):** see [HOSTING.md](HOSTING.md). Paste the `*.streamlit.app` URL here once live:
 
